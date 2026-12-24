@@ -1,6 +1,7 @@
 use axum::Router;
 
 use crate::api::healthz::api_v1_healthz_router;
+use crate::api::news::api_v1_news_router;
 use crate::app::AppState;
 
 pub fn api_router() -> Router<AppState> {
@@ -8,5 +9,7 @@ pub fn api_router() -> Router<AppState> {
 }
 
 fn api_v1_router() -> Router<AppState> {
-    Router::new().merge(api_v1_healthz_router())
+    Router::new()
+        .merge(api_v1_healthz_router())
+        .merge(api_v1_news_router())
 }

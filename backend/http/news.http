@@ -1,0 +1,10 @@
+### -------------------------------------------------获取新闻列表---------------------------------------------------------
+GET http://127.0.0.1:8080/api/v1/news/getNewsList?page=1&limit=10
+###
+GET http://127.0.0.1:8080/api/v1/news/getNewsList?page=100
+###
+GET http://127.0.0.1:8080/api/v1/news/getNewsList
+###
+GET http://127.0.0.1:8080/api/v1/news/getNewsList?page=-171313&limit=171329
+
+
