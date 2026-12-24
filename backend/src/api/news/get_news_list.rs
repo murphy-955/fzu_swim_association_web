@@ -34,7 +34,7 @@ pub async fn get_news_list(
 #[serde(rename_all = "camelCase")]
 pub struct NewsListResponse {
     title: String,
-    id: i32,
+    id: i64,
     publish_time: String,
     view: i32,
 }

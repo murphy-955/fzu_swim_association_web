@@ -5,6 +5,7 @@ use serde::{Serialize, Serializer};
 pub enum BusinessCode {
     Success = 200,
     InternalServerError = 500,
+    NotFound = 404,
 }
 
 impl BusinessCode {
@@ -16,6 +17,7 @@ impl BusinessCode {
         match self {
             BusinessCode::Success => "成功",
             BusinessCode::InternalServerError => "服务器错误",
+            BusinessCode::NotFound => "鲸鲸,资源被里德鱼给吃了～",
         }
     }
 }

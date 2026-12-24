@@ -8,3 +8,22 @@ GET http://127.0.0.1:8080/api/v1/news/getNewsList
 GET http://127.0.0.1:8080/api/v1/news/getNewsList?page=-171313&limit=171329
 
 
+### -------------------------------------------------获取新闻详情---------------------------------------------------------
+### 正常情况：查询存在的新闻 id（按 insert-test.sql 导入后自增 id 为 1，若不同请替换）
+GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=1
+###
+### 查询不存在的新闻 id：预期 HTTP 200，业务状态码为 NotFound，data 为空数组
+GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=171313
+###
+### id 为 0 或负数：数据库中不存在，预期走 NotFound 分支
+GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=0
+###
+GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=-1
+###
+### 缺少必填参数 id：Query 反序列化失败，预期 HTTP 400 Bad Request
+GET http://127.0.0.1:8080/api/v1/news/getDetialNews
+###
+### id 类型错误（非整数）：Query 反序列化失败，预期 HTTP 400 Bad Request
+GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=abc
+###
+GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=1.5
