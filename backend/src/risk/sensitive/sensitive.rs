@@ -1,5 +1,6 @@
 use arc_swap::ArcSwap;
 use daachorse::{DoubleArrayAhoCorasick, DoubleArrayAhoCorasickBuilder, MatchKind};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 pub struct SensitiveFilter {
@@ -8,6 +9,16 @@ pub struct SensitiveFilter {
 }
 
 impl SensitiveFilter {
+    pub fn from_dict_text(text: &str) -> Self {
+        let words = text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(String::from)
+            .collect();
+        Self::new(words)
+    }
+
     pub fn new(words: Vec<String>) -> Self {
         // 词库非空校验交给调用方；空库时 daachorse 也允许 build
         let ac = Self::build(words);
@@ -17,6 +28,13 @@ impl SensitiveFilter {
     }
 
     fn build(words: Vec<String>) -> Arc<DoubleArrayAhoCorasick<usize>> {
+        let mut seen = HashSet::new();
+        let words: Vec<String> = words
+            .into_iter()
+            .map(|w| w.trim().to_string())
+            .filter(|w| !w.is_empty() && seen.insert(w.clone()))
+            .collect();
+
         // 构建是 CPU 密集 + 可能上百毫秒，必须放 spawn_blocking
         let ac = DoubleArrayAhoCorasickBuilder::new()
             .match_kind(MatchKind::LeftmostLongest)
@@ -37,19 +55,5 @@ impl SensitiveFilter {
         ac.leftmost_find_iter(text)
             .next()
             .map(|m| &text[m.start()..m.end()])
-    }
-
-    /// 打码：把所有命中区间替换成 '*'
-    pub fn mask(&self, text: &str) -> String {
-        let ac = self.inner.load();
-        let mut out = String::with_capacity(text.len());
-        let mut last = 0;
-        for m in ac.leftmost_find_iter(text) {
-            out.push_str(&text[last..m.start()]);
-            out.push_str(&"*".repeat(m.end() - m.start()));
-            last = m.end();
-        }
-        out.push_str(&text[last..]);
-        out
     }
 }

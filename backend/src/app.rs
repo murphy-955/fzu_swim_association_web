@@ -1,9 +1,11 @@
 use anyhow::Context;
 use sqlx::MySqlPool;
 use std::env;
+use std::sync::Arc;
 
 use crate::infra::redis::RedisClient;
 use crate::infra::{mysql, redis};
+use crate::risk::sensitive::sensitive::SensitiveFilter;
 use crate::router::api_router;
 use tracing::error;
 use tracing_subscriber::EnvFilter;
@@ -12,6 +14,7 @@ use tracing_subscriber::EnvFilter;
 pub struct AppState {
     pub mysql_pool: MySqlPool,
     pub redis_client: RedisClient,
+    pub sensitive_filter: Arc<SensitiveFilter>,
 }
 
 pub(crate) async fn run() -> anyhow::Result<()> {
@@ -35,9 +38,15 @@ pub(crate) async fn run() -> anyhow::Result<()> {
 
     let mysql_pool = mysql::init_pool(&mysql_url).await.expect("连接MySQL失败");
     let redis_client = redis::init_client(&redis_url).await.expect("连接Redis失败");
+    let sensitive_filter = tokio::task::spawn_blocking(|| {
+        SensitiveFilter::from_dict_text(include_str!("../../resource/sensitive_words.txt"))
+    })
+    .await
+    .expect("敏感词库初始化任务失败");
     let state = AppState {
         mysql_pool,
         redis_client,
+        sensitive_filter: Arc::new(sensitive_filter),
     };
     let app = api_router().with_state(state);
     axum::serve(listener, app).await.context("启动服务器失败")?;
