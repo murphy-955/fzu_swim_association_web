@@ -27,3 +27,27 @@ GET http://127.0.0.1:8080/api/v1/news/getDetialNews
 GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=abc
 ###
 GET http://127.0.0.1:8080/api/v1/news/getDetialNews?id=1.5
+
+
+### -------------------------------------------------获取新闻图片---------------------------------------------------------
+### 正常情况：预期 HTTP 200，Content-Type 为 image/webp，IDE 中可直接预览图片
+### 请在浏览器中打开链接
+GET http://127.0.0.1:8080/api/v1/news/getNewsImage?uuid=56eb61f0f28042528a84d2923f667a2d&type=webp
+###
+### uuid 合法但文件不存在：预期 HTTP 404（业务状态码 NotFound）
+GET http://127.0.0.1:8080/api/v1/news/getNewsImage?uuid=00000000000000000000000000000000&type=webp
+###
+### 非 webp 格式（接口只回传 webp，传 png 等其他格式一律拒绝）：预期 HTTP 404
+GET http://127.0.0.1:8080/api/v1/news/getNewsImage?uuid=56eb61f0f28042528a84d2923f667a2d&type=png
+###
+### 非法图片类型：不在白名单内，预期 HTTP 404
+GET http://127.0.0.1:8080/api/v1/news/getNewsImage?uuid=56eb61f0f28042528a84d2923f667a2d&type=txt
+###
+### 路径穿越测试：解码后为 ../../etc/passwd，预期被白名单拦截返回 HTTP 404
+GET http://127.0.0.1:8080/api/v1/news/getNewsImage?uuid=56eb61f0f28042528a84d2923f667a2d&type=..%2F..%2Fetc%2Fpasswd
+###
+### uuid 格式错误（非合法 UUID 字符串）：Query 反序列化失败，预期 HTTP 400 Bad Request
+GET http://127.0.0.1:8080/api/v1/news/getNewsImage?uuid=not-a-uuid&type=webp
+###
+### 缺少必填参数 type：Query 反序列化失败，预期 HTTP 400 Bad Request
+GET http://127.0.0.1:8080/api/v1/news/getNewsImage?uuid=56eb61f0f28042528a84d2923f667a2d
