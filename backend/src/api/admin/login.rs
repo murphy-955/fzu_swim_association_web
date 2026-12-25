@@ -60,7 +60,7 @@ pub async fn login(
         .await?;
 
     let cookie = format!(
-        "refreshToken={refresh_token}; Path=/admin; Max-Age={REFRESH_TOKEN_TTL_SECS}; HttpOnly; SameSite=Strict"
+        "refreshToken={refresh_token}; Path=/api/v1/admin; Max-Age={REFRESH_TOKEN_TTL_SECS}; HttpOnly; SameSite=Strict"
     );
     let mut headers = HeaderMap::new();
     headers.insert(

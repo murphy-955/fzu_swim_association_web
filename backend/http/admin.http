@@ -1,8 +1,8 @@
-@base_url = http://127.0.0.1:8080
+@base_url = http://127.0.0.1:8080/api/v1
 ### 账号在这里填
-@user_name = your_username
+@user_name = admin
 ### 密码的 SHA256 十六进制字符串（64位）在这里填；前端登录传的也是 SHA256(明文密码)，后端直接拿它和数据库比对
-@password_sha256 = your_password_sha256_hex
+@password_sha256 = f969248d621bcded4a3582a1c3b17a71eedfefa9120c36ee3bd1957438cd55b9
 
 ### -------------------------------------------------管理员登录---------------------------------------------------------
 ### 正常登录：预期 HTTP 200，statusCode 为 200，data[0] 包含 token 和 accessToken，

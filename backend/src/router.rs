@@ -8,11 +8,11 @@ use crate::app::AppState;
 pub fn api_router() -> Router<AppState> {
     Router::new()
         .nest("/api/v1", api_v1_router())
-        .merge(admin_router())
 }
 
 fn api_v1_router() -> Router<AppState> {
     Router::new()
         .merge(api_v1_healthz_router())
         .merge(api_v1_news_router())
+        .merge(admin_router())
 }
