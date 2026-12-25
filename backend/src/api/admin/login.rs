@@ -6,7 +6,7 @@ use crate::error::ApiError;
 use crate::infra::redis::{
     ACCESS_TOKEN_TTL_SECS, REFRESH_TOKEN_TTL_SECS, admin_access_token_key, admin_refresh_token_key,
 };
-use crate::token::{TokenType, generate_token};
+use crate::token::token::{TokenType, generate_token};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, header};
