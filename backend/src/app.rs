@@ -15,6 +15,7 @@ pub struct AppState {
     pub mysql_pool: MySqlPool,
     pub redis_client: RedisClient,
     pub sensitive_filter: Arc<SensitiveFilter>,
+    pub jwt_secret: String,
 }
 
 pub(crate) async fn run() -> anyhow::Result<()> {
@@ -28,6 +29,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
 
     let mysql_url = env::var("MYSQL_URL").expect("请在项目根目录的.env文件中配置MYSQL_URL");
     let redis_url = env::var("REDIS_URL").expect("请在项目根目录的.env文件中配置REDIS_URL");
+    let jwt_secret = env::var("JWT_SECRET").expect("请在项目根目录的.env文件中配置JWT_SECRET");
     let serve_address =
         env::var("SERVER_ADDRESS").expect("请在项目根目录的.env文件中配置SERVER_ADDRESS");
     if !check_server_port(&serve_address) {
@@ -47,6 +49,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         mysql_pool,
         redis_client,
         sensitive_filter: Arc::new(sensitive_filter),
+        jwt_secret,
     };
     let app = api_router().with_state(state);
     axum::serve(listener, app).await.context("启动服务器失败")?;

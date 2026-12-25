@@ -1,0 +1,78 @@
+@base_url = http://127.0.0.1:8080
+### 账号在这里填
+@user_name = your_username
+### 密码的 SHA256 十六进制字符串（64位）在这里填；前端登录传的也是 SHA256(明文密码)，后端直接拿它和数据库比对
+@password_sha256 = your_password_sha256_hex
+
+### -------------------------------------------------管理员登录---------------------------------------------------------
+### 正常登录：预期 HTTP 200，statusCode 为 200，data[0] 包含 token 和 accessToken，
+### 响应头包含 Set-Cookie: refreshToken=...; Path=/admin; Max-Age=604800; HttpOnly; SameSite=Strict
+### IDE 的 HTTP Client 会自动保存该 Cookie，后续请求 /admin/* 时会自动携带（Path=/admin）
+POST {{base_url}}/admin/login
+Content-Type: application/json
+
+{
+  "loginType": "ACCOUNT_SECRET_LOGIN",
+  "userName": "{{user_name}}",
+  "password": "{{password_sha256}}"
+}
+###
+### 密码错误（或用户不存在）：预期 HTTP 424，业务状态码 statusCode 为 424，message 为 "登录失败"
+POST {{base_url}}/admin/login
+Content-Type: application/json
+
+{
+  "loginType": "ACCOUNT_SECRET_LOGIN",
+  "userName": "{{user_name}}",
+  "password": "0000000000000000000000000000000000000000000000000000000000000000"
+}
+###
+### loginType 非法（不在枚举内）：预期 HTTP 422，JSON 反序列化失败
+POST {{base_url}}/admin/login
+Content-Type: application/json
+
+{
+  "loginType": "UNKNOWN_LOGIN",
+  "userName": "{{user_name}}",
+  "password": "{{password_sha256}}"
+}
+###
+### 请求体用了下划线字段名（接口要求 camelCase）：预期 HTTP 422，缺少 loginType / userName 字段
+POST {{base_url}}/admin/login
+Content-Type: application/json
+
+{
+  "login_type": "ACCOUNT_SECRET_LOGIN",
+  "user_name": "{{user_name}}",
+  "password": "{{password_sha256}}"
+}
+###
+### 缺少请求头 Content-Type: application/json：预期 HTTP 415 Unsupported Media Type
+POST {{base_url}}/admin/login
+
+{
+  "loginType": "ACCOUNT_SECRET_LOGIN",
+  "userName": "{{user_name}}",
+  "password": "{{password_sha256}}"
+}
+###
+### 微信登录（当前 wechat_login 是 todo!() 未实现，触发会直接 panic，仅用于确认分支走向，慎点）：
+POST {{base_url}}/admin/login
+Content-Type: application/json
+
+{
+  "loginType": "WECHAT_LOGIN",
+  "userName": "{{user_name}}",
+  "password": "{{password_sha256}}"
+}
+
+### -------------------------------------------------刷新 / 登出（后端尚未实现，实现后取消注释）---------------------------------------------------------
+### 依赖 Cookie Path=/admin，浏览器/HTTP Client 会自动带上 refreshToken
+### POST {{base_url}}/admin/refresh
+###
+### POST {{base_url}}/admin/logout
+### Content-Type: application/json
+###
+### {
+###   "token": "粘贴 accessToken，可为空字符串"
+### }
