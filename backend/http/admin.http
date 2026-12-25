@@ -1,8 +1,4 @@
 @base_url = http://127.0.0.1:8080/api/v1
-### 账号在这里填
-@user_name = admin
-### 密码的 SHA256 十六进制字符串（64位）在这里填；前端登录传的也是 SHA256(明文密码)，后端直接拿它和数据库比对
-@password_sha256 = f969248d621bcded4a3582a1c3b17a71eedfefa9120c36ee3bd1957438cd55b9
 
 ### -------------------------------------------------管理员登录---------------------------------------------------------
 ### 正常登录：预期 HTTP 200，statusCode 为 200，data[0] 包含 token 和 accessToken，
@@ -66,10 +62,24 @@ Content-Type: application/json
   "password": "{{password_sha256}}"
 }
 
-### -------------------------------------------------刷新 / 登出（后端尚未实现，实现后取消注释）---------------------------------------------------------
-### 依赖 Cookie Path=/admin，浏览器/HTTP Client 会自动带上 refreshToken
-### POST {{base_url}}/admin/refresh
+### -------------------------------------------------刷新 token---------------------------------------------------------
+### 正常刷新（先跑一次正常登录）：IDE 会自动带上 Path=/api/v1/admin 的 refreshToken Cookie，
+### 预期 HTTP 200，data[0] 返回新 accessToken，同时 Set-Cookie 写入新 refreshToken
+### 注意：轮换后旧 refreshToken 立即失效，不重新登录连续刷两次，第二次会返回 461
+POST {{base_url}}/admin/refresh
 ###
+### 手动指定 Cookie 测试：把 <粘贴refreshToken> 替换为登录响应 Set-Cookie 里的值（不带引号）
+POST {{base_url}}/admin/refresh
+Cookie: refreshToken={{refresh_token}}
+###
+### 缺失 refreshToken Cookie：预期 HTTP 461，statusCode 为 461，message 为 "RefreshToken无效或已过期"
+POST {{base_url}}/admin/refresh
+###
+### refreshToken 非法/已过期：预期 HTTP 461
+POST {{base_url}}/admin/refresh
+Cookie: refreshToken=invalid.token.value
+
+### -------------------------------------------------登出（后端尚未实现，实现后取消注释）---------------------------------------------------------
 ### POST {{base_url}}/admin/logout
 ### Content-Type: application/json
 ###
