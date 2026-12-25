@@ -125,46 +125,54 @@ pub fn decode(token: &str, jwt_secret: &str) -> Option<Claims> {
     .map(|token_data| token_data.claims)
 }
 
-/// 异步校验管理员 token 当前是否有效。
+/// 异步校验 token 对应的服务端（Redis）状态是否有效（比对 `jti`）。
 ///
-/// # 校验内容（依次检查，任一不通过即返回 `false`）
-/// 1. JWT 格式、HS256 签名及 `exp` 过期时间是否合法（`jwt_secret` 必须与签发时一致）；
-/// 2. 根据 token 内的 `token_type` 自动分流，用 `token.sub` 解析出 `admin_id`，
-///    查询 Redis 中对应的 key（access 查 `admin:token:access:{id}`，refresh 查 `admin:token:refresh:{id}`），
-///    比对 Redis 中存的 `jti` 与 token 内的 `jti` 是否一致。
+/// 注意：本函数**只做 Redis `jti` 比对，不做 JWT 签名验证和 `exp` 过期检查**。
+///
+/// # 参数
+/// - `token`：已经通过 [`decode`] 解析出的 `Claims`（本函数使用其中的 `sub` 作为用户 ID、`jti` 与 Redis 比对）。
+/// - `redis`：Redis 客户端，传 `&state.redis_client`。
+/// - `token_type`：指定按哪一类凭证对应的 Redis 存储位置去查询（与 `token.token_type` 分开传入，
+///   便于调用方明确指定当前接口要求的凭证类型，也为后续扩展志愿者等其他角色 token 预留分流入口）：
+///   - `TokenType::AdminAccess`：查 `admin:token:access:{admin_id}`（`admin_access_token_key`）；
+///   - `TokenType::AdminRefresh`：查 `admin:token:refresh:{admin_id}`（`admin_refresh_token_key`）。
+///
+/// # 前置条件与调用步骤（必须按顺序）
+/// 1. 先从请求中取出 token 字符串，调用 [`decode`] 完成 JWT 签名与 `exp` 过期校验，拿到 `Option<Claims>`；
+///    若为 `None` 直接按 token 无效处理，不要调用本函数。
+/// 2. （建议）核对 `claims.token_type` 是否符合当前接口预期（例如 refresh 接口要求 `TokenType::AdminRefresh`）。
+/// 3. 调用本函数并 `.await`，根据返回的 `bool` 决定放行还是返回业务错误码。
 ///
 /// # 返回值与业务码约定
-/// - 仅返回 `bool`，不区分具体失败原因，也不决定返回什么业务码。
-/// - 若 `false` 是由 Redis 连接/读取异常导致的，也会按无效处理。
-/// - 调用方需根据接口场景自行决定 `false` 时的业务响应，例如：
-///   - 业务接口鉴权（校验 accessToken）失败时返回 `BusinessCode::TokenError`（425）；
-///   - `/admin/refresh` 刷新接口（校验 refreshToken）失败时返回 `BusinessCode::RefreshTokenInvalid`（461）。
-///
-/// # 调用说明
-/// - 该函数是 `async fn`，调用时必须 `.await`。
-/// - `jwt_secret` 传 `&state.jwt_secret`，`redis` 传 `&state.redis_client`。
-/// - 调用方需自行确保传入的 token 用途与当前接口匹配（例如不要用 accessToken 去调 refresh 接口逻辑；
-///   若需要严格区分，可在返回 true 后再核对 Claims 类型，或由业务入口只取对应位置的 token）。
+/// - 返回 `true`：Redis 中该用户对应类型的 `jti` 与 `token.jti` 一致（未被顶替、未注销、未过期）。
+/// - 返回 `false`：Redis 中无此 key / 已过期、`jti` 不一致，或 Redis 连接/查询失败（统一按无效处理）。
+/// - 本函数不决定业务码，`false` 时返回什么错误由调用方按接口场景决定，例如：
+///   - 业务接口校验 accessToken 失败：返回 `BusinessCode::TokenError`（425）；
+///   - refresh 接口校验 refreshToken 失败：返回 `BusinessCode::RefreshTokenInvalid`（461）。
 ///
 /// # 示例
 /// ```ignore
-/// // 业务接口中校验请求携带的 accessToken
-/// if !check(&request.token, &state.jwt_secret, &state.redis_client).await {
+/// // 业务接口中校验 accessToken：先 decode 验签与过期，再 check 查 Redis jti
+/// let Some(claims) = decode(&request.token, &state.jwt_secret) else {
 ///     return Err(ApiError::new(BusinessCode::TokenError, vec![])); // 425，由调用方决定
+/// };
+/// if claims.token_type != TokenType::AdminAccess
+///     || !check(&claims, &state.redis_client, TokenType::AdminAccess).await
+/// {
+///     return Err(ApiError::new(BusinessCode::TokenError, vec![]));
 /// }
 ///
-/// // refresh 接口中校验 Cookie 里的 refreshToken
-/// if !check(&refresh_token, &state.jwt_secret, &state.redis_client).await {
+/// // refresh 接口中校验 refreshToken（完整示例见 refresh.rs）
+/// if claims.token_type != TokenType::AdminRefresh
+///     || !check(&claims, &state.redis_client, TokenType::AdminRefresh).await
+/// {
 ///     return Err(ApiError::new(BusinessCode::RefreshTokenInvalid, vec![])); // 461
 /// }
 /// ```
-pub async fn check(token: &str, jwt_secret: &str, redis: &RedisClient) -> bool {
-    let Some(claims) = decode(token, jwt_secret) else {
-        return false;
-    };
-    match claims.token_type {
-        TokenType::AdminAccess => check_admin_access_token(&claims, redis).await,
-        TokenType::AdminRefresh => check_admin_refresh_token(&claims, redis).await,
+pub async fn check(token: &Claims, redis: &RedisClient, token_type: TokenType) -> bool {
+    match token_type {
+        TokenType::AdminAccess => check_admin_access_token(token, redis).await,
+        TokenType::AdminRefresh => check_admin_refresh_token(token, redis).await,
     }
 }
 

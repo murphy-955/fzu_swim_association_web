@@ -2,19 +2,20 @@ use crate::api::business_code::BusinessCode;
 use crate::api::response::ApiResponse;
 use crate::app::AppState;
 use crate::error::ApiError;
-use crate::infra::redis::{ACCESS_TOKEN_TTL_SECS, admin_access_token_key};
+use crate::infra::redis::{
+    ACCESS_TOKEN_TTL_SECS, REFRESH_TOKEN_TTL_SECS, admin_access_token_key, admin_refresh_token_key,
+};
 use crate::token::token::{TokenType, check, decode, generate_token};
 use axum::Json;
 use axum::extract::State;
-use axum::http::HeaderMap;
-use redis::AsyncCommands;
+use axum::http::{HeaderMap, HeaderValue, header};
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
 pub async fn refresh(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> Result<Json<ApiResponse<RefreshResponse>>, ApiError<()>> {
+) -> Result<(HeaderMap, Json<ApiResponse<RefreshResponse>>), ApiError<()>> {
     let refresh_token = match headers
         .get("cookie")
         .and_then(|v| v.to_str().ok())
@@ -26,13 +27,17 @@ pub async fn refresh(
         Some(v) => v,
         None => return Err(ApiError::new(BusinessCode::RefreshTokenInvalid, vec![])),
     };
-    let checked = check(refresh_token, &state.jwt_secret, &state.redis_client).await;
-    if !checked {
-        return Err(ApiError::new(BusinessCode::RefreshTokenInvalid, vec![]));
-    }
     let Some(claims) = decode(refresh_token, &state.jwt_secret) else {
         return Err(ApiError::new(BusinessCode::RefreshTokenInvalid, vec![]));
     };
+    if claims.token_type != TokenType::AdminRefresh {
+        return Err(ApiError::new(BusinessCode::RefreshTokenInvalid, vec![]));
+    }
+
+    let checked = check(&claims, &state.redis_client, TokenType::AdminRefresh).await;
+    if !checked {
+        return Err(ApiError::new(BusinessCode::RefreshTokenInvalid, vec![]));
+    }
     let admin_id = claims
         .sub
         .parse::<i64>()
@@ -40,23 +45,35 @@ pub async fn refresh(
 
     let (new_access_token, new_access_jti) =
         generate_token(admin_id, TokenType::AdminAccess, &state.jwt_secret)?;
+    let (new_refresh_token, new_refresh_jti) =
+        generate_token(admin_id.clone(), TokenType::AdminRefresh, &state.jwt_secret)?;
     let mut redis_connection = state
         .redis_client
         .get_multiplexed_async_connection()
         .await?;
-    let is_inserted: bool = redis_connection
-        .set_ex(
-            admin_access_token_key(admin_id),
-            &new_access_jti,
-            ACCESS_TOKEN_TTL_SECS,
-        )
+    let _: () = redis::pipe()
+        .cmd("SETEX").arg(admin_access_token_key(admin_id)).arg(ACCESS_TOKEN_TTL_SECS).arg(&new_access_jti)
+        .cmd("SETEX").arg(admin_refresh_token_key(admin_id)).arg(REFRESH_TOKEN_TTL_SECS).arg(&new_refresh_jti)
+        .query_async(&mut redis_connection)
         .await?;
-    if !is_inserted {
-        return Err(ApiError::new(BusinessCode::InternalServerError, vec![]));
-    }
-    Ok(Json(ApiResponse::success(vec![RefreshResponse {
-        access_token: new_access_token,
-    }])))
+
+    let mut response_headers = HeaderMap::new();
+    let cookie = format!(
+        "refreshToken={new_refresh_token}; Path=/api/v1/admin; Max-Age={REFRESH_TOKEN_TTL_SECS}; HttpOnly; SameSite=Strict"
+    );
+    response_headers.insert(
+        header::SET_COOKIE,
+        HeaderValue::from_str(&cookie).map_err(|e| {
+            tracing::error!(error = ?e, "构造 refreshToken Cookie 失败");
+            ApiError::internal()
+        })?,
+    );
+    Ok((
+        response_headers,
+        Json(ApiResponse::success(vec![RefreshResponse {
+            access_token: new_access_token,
+        }])),
+    ))
 }
 
 pub struct RefreshResponse {
