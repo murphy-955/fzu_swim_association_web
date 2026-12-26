@@ -5,7 +5,7 @@ use crate::error::ApiError;
 use crate::infra::redis::{
     ACCESS_TOKEN_TTL_SECS, REFRESH_TOKEN_TTL_SECS, admin_access_token_key, admin_refresh_token_key,
 };
-use crate::token::token::{TokenType, check, decode, generate_token};
+use crate::token::token::{TokenType, check, decode, extract_refresh_token, generate_token};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, header};
@@ -32,14 +32,7 @@ pub async fn refresh(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<(HeaderMap, Json<ApiResponse<RefreshResponse>>), ApiError<()>> {
-    let refresh_token = match headers
-        .get("cookie")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| {
-            s.split(';')
-                .map(str::trim)
-                .find_map(|kv| kv.strip_prefix("refreshToken="))
-        }) {
+    let refresh_token = match extract_refresh_token(&headers) {
         Some(v) => v,
         None => return Err(ApiError::new(BusinessCode::RefreshTokenInvalid, vec![])),
     };
@@ -68,8 +61,14 @@ pub async fn refresh(
         .get_multiplexed_async_connection()
         .await?;
     let _: () = redis::pipe()
-        .cmd("SETEX").arg(admin_access_token_key(admin_id)).arg(ACCESS_TOKEN_TTL_SECS).arg(&new_access_jti)
-        .cmd("SETEX").arg(admin_refresh_token_key(admin_id)).arg(REFRESH_TOKEN_TTL_SECS).arg(&new_refresh_jti)
+        .cmd("SETEX")
+        .arg(admin_access_token_key(admin_id))
+        .arg(ACCESS_TOKEN_TTL_SECS)
+        .arg(&new_access_jti)
+        .cmd("SETEX")
+        .arg(admin_refresh_token_key(admin_id))
+        .arg(REFRESH_TOKEN_TTL_SECS)
+        .arg(&new_refresh_jti)
         .query_async(&mut redis_connection)
         .await?;
 

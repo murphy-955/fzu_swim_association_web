@@ -198,3 +198,14 @@ async fn check_admin_refresh_token(token: &Claims, redis: &RedisClient) -> bool 
     };
     redis_token.as_deref() == Some(token.jti.as_str())
 }
+
+pub fn extract_refresh_token(headers: &axum::http::HeaderMap) -> Option<&str> {
+    headers
+        .get("cookie")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| {
+            s.split(';')
+                .map(str::trim)
+                .find_map(|kv| kv.strip_prefix("refreshToken="))
+        })
+}

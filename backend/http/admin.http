@@ -12,6 +12,11 @@ Content-Type: application/json
   "userName": "{{user_name}}",
   "password": "{{password_sha256}}"
 }
+
+> {%
+    client.global.set("access_token", response.body.data[0].accessToken);
+%}
+
 ###
 ### 密码错误（或用户不存在）：预期 HTTP 424，业务状态码 statusCode 为 424，message 为 "登录失败"
 POST {{base_url}}/admin/login
@@ -79,10 +84,38 @@ POST {{base_url}}/admin/refresh
 POST {{base_url}}/admin/refresh
 Cookie: refreshToken=invalid.token.value
 
-### -------------------------------------------------登出（后端尚未实现，实现后取消注释）---------------------------------------------------------
-### POST {{base_url}}/admin/logout
-### Content-Type: application/json
+### -------------------------------------------------登出---------------------------------------------------------
+### 注意：当前后端 logout 使用 Query 接收 token（不是 JSON 请求体），且未返回清除 Cookie 的 Set-Cookie
+
+### 1. 正常登出（不带 token 参数）：预期 HTTP 200，statusCode 为 200，data 为 []
+### 浏览器/IDE 自动携带 refreshToken Cookie；登出后 Redis 中 refreshToken 被删除，再次刷新会返回 461
+POST {{base_url}}/admin/logout
+
 ###
-### {
-###   "token": "粘贴 accessToken，可为空字符串"
-### }
+### 2. 正常登出（URL 查询参数携带 token）：预期 HTTP 200，data 为 []
+### 当前实现只要 query 里 token 为 Some 就会删除该管理员的 accessToken Redis 记录
+POST {{base_url}}/admin/logout?token={{access_token}}
+
+###
+### 3. 手动指定 Cookie 登出：把 <粘贴refreshToken> 替换为登录响应 Set-Cookie 里的值
+POST {{base_url}}/admin/logout
+Cookie: refreshToken=<粘贴refreshToken>
+
+###
+### 4. 按接口文档用 JSON 请求体传 token（注意：当前代码读 Query，读不到 body 里的 token，不会删 accessToken）
+POST {{base_url}}/admin/logout
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}"
+}
+
+###
+### 5. 缺失 refreshToken Cookie（且无已保存 Cookie）：预期 HTTP 461，statusCode 为 461
+### 提示：若 IDE 已自动保存 Cookie 会被自动带上，可用 curl 或不带 Cookie 的环境复测
+POST {{base_url}}/admin/logout
+
+###
+### 6. refreshToken 非法/签名错误：预期 HTTP 461
+POST {{base_url}}/admin/logout
+Cookie: refreshToken=invalid.token.value
