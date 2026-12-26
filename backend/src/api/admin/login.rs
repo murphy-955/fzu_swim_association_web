@@ -13,6 +13,23 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
 
+
+/// # 管理员登录 `/api/v1/admin/login`
+///
+/// 详情见[6.1 管理员登录](https://github.com/murphy-955/fzu_swim_association_web/blob/main/docs/03-%E6%8E%A5%E5%8F%A3/%E6%8E%A5%E5%8F%A3%E6%96%87%E6%A1%A3.md#61-%E7%AE%A1%E7%90%86%E5%91%98%E7%99%BB%E5%BD%95)
+///
+/// # 登录方式
+/// - `AccountSecretLogin`：根据 `userName` 和 `password` 查询 `manager` 表进行账号密码校验
+/// - `WechatLogin`：转交 `wechat_login` 处理（暂未实现）
+///
+/// # 令牌策略
+/// - 校验通过后生成 accessToken 和 refreshToken，并将对应 jti 写入 Redis 且设置过期时间
+/// - accessToken 通过响应体返回，refreshToken 通过 `HttpOnly` Cookie 下发（`Path=/api/v1/admin; SameSite=Strict`）
+///
+/// # 返回值
+/// - 成功：HTTP 200，`data` 包含 `token`（兼容字段）和 `accessToken`，并携带 `Set-Cookie` 响应头
+/// - 账号或密码错误：返回业务状态码 `LoginFailed`
+/// - 微信登录未实现、Redis 或 JWT 操作失败：返回 HTTP 500（`InternalServerError`）
 pub async fn login(
     State(state): State<AppState>,
     Json(request): Json<AdminLoginRequest>,
