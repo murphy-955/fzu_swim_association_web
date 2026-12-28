@@ -22,6 +22,14 @@ pub fn admin_refresh_token_key(admin_id: i64) -> String {
     format!("admin:token:refresh:{admin_id}")
 }
 
+/// 趣味运动会志愿者 accessToken 的过期时间（秒）：12 小时
+pub const FUN_VOLUNTEER_TOKEN_TTL_SECS: u64 = 12 * 60 * 60;
+
+/// 生成趣味运动会志愿者 token 在 Redis 中的 key，格式：`fun:volunteer:token:{volunteer_id}`
+pub fn fun_volunteer_token_key(volunteer_id: i64) -> String {
+    format!("fun:volunteer:token:{volunteer_id}")
+}
+
 /// 生成新闻详情缓存的 key，格式：`news:detail:{id}`
 pub fn news_detail_cache_key(id: i64) -> String {
     format!("{NEWS_DETAIL_KEY_PREFIX}:{id}")

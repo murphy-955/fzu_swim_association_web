@@ -1,4 +1,4 @@
-mod auth;
+pub(crate) mod auth;
 mod login;
 mod login_type;
 mod logout;

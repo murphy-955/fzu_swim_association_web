@@ -8,6 +8,7 @@ use crate::app::AppState;
 pub fn api_router(state: AppState) -> Router {
     Router::new()
         .nest("/api/v1", api_v1_router(state.clone()))
+        .merge(crate::api::fun::fun_routers(state.clone()))
         .with_state(state)
 }
 

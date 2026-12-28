@@ -1,5 +1,5 @@
 use crate::error::ApiError;
-use crate::infra::redis::{admin_access_token_key, admin_refresh_token_key, RedisClient, ACCESS_TOKEN_TTL_SECS, REFRESH_TOKEN_TTL_SECS};
+use crate::infra::redis::{admin_access_token_key, admin_refresh_token_key, fun_volunteer_token_key, RedisClient, ACCESS_TOKEN_TTL_SECS, FUN_VOLUNTEER_TOKEN_TTL_SECS, REFRESH_TOKEN_TTL_SECS};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, encode};
 use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,7 @@ use uuid::Uuid;
 pub enum TokenType {
     AdminAccess,
     AdminRefresh,
+    FunVolunteer,
 }
 
 /// JWT 载荷（Payload），注意内容是 Base64URL 编码而非加密，禁止存放密码等敏感信息
@@ -70,6 +71,7 @@ pub fn generate_token(
     let ttl = match token_type {
         TokenType::AdminAccess => ACCESS_TOKEN_TTL_SECS,
         TokenType::AdminRefresh => REFRESH_TOKEN_TTL_SECS,
+        TokenType::FunVolunteer => FUN_VOLUNTEER_TOKEN_TTL_SECS,
     };
     let jti = Uuid::new_v4().simple().to_string();
     let claims = Claims {
@@ -171,6 +173,7 @@ pub async fn check(token: &Claims, redis: &RedisClient, token_type: TokenType) -
     match token_type {
         TokenType::AdminAccess => check_admin_access_token(token, redis).await,
         TokenType::AdminRefresh => check_admin_refresh_token(token, redis).await,
+        TokenType::FunVolunteer => check_fun_volunteer_token(token, redis).await,
     }
 }
 
@@ -202,6 +205,22 @@ async fn check_admin_refresh_token(token: &Claims, redis: &RedisClient) -> bool 
     // GET 失败直接 false
     let Ok(redis_token) = redis_connection
         .get::<_, Option<String>>(admin_refresh_token_key(admin_id))
+        .await
+    else {
+        return false;
+    };
+    redis_token.as_deref() == Some(token.jti.as_str())
+}
+
+async fn check_fun_volunteer_token(token: &Claims, redis: &RedisClient) -> bool {
+    let Ok(volunteer_id) = token.sub.parse::<i64>() else {
+        return false;
+    };
+    let Ok(mut conn) = redis.get_multiplexed_async_connection().await else {
+        return false;
+    };
+    let Ok(redis_token) = conn
+        .get::<_, Option<String>>(fun_volunteer_token_key(volunteer_id))
         .await
     else {
         return false;

@@ -1,0 +1,11 @@
+pub mod admin_event;
+pub mod admin_game;
+pub mod auth;
+pub mod common;
+pub mod dto;
+pub mod ranking;
+pub mod response;
+pub mod router;
+pub mod vo;
+
+pub use router::fun_routers;
