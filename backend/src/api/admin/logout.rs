@@ -3,7 +3,7 @@ use crate::api::response::ApiResponse;
 use crate::app::AppState;
 use crate::error::ApiError;
 use crate::infra::redis::{admin_access_token_key, admin_refresh_token_key};
-use crate::token::token::{decode, extract_refresh_token, TokenType};
+use crate::token::token::{TokenType, decode, extract_refresh_token};
 use axum::Json;
 use axum::extract::State;
 use axum::http::HeaderMap;
@@ -54,7 +54,7 @@ pub async fn logout(
     let access_key = admin_access_token_key(admin_id);
 
     let _: bool = redis_connection.del(refresh_key).await?;
-    let _:bool = redis_connection.del(access_key).await?;
+    let _: bool = redis_connection.del(access_key).await?;
 
     Ok(Json(ApiResponse::success(vec![])))
 }

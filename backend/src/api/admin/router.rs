@@ -5,12 +5,20 @@ use axum::routing::post;
 use crate::api::admin::auth::admin_access_auth;
 use crate::api::admin::login::login;
 use crate::api::admin::logout::logout;
-use crate::api::admin::news::publish_news;
+use crate::api::admin::news::{delete_news, publish_news, withdraw_deletion_news};
 use crate::api::admin::refresh::refresh;
 use crate::app::AppState;
 
 pub fn api_v1_admin_router(state: AppState) -> Router<AppState> {
     Router::new().nest("/admin", admin_router(state))
+}
+
+/// 挂在 `/api/v1/news` 路径下、但仅管理员可用的接口（路径以接口文档 6.3、6.4 为准），统一走管理员 accessToken 鉴权。
+pub fn api_v1_news_admin_router(state: AppState) -> Router<AppState> {
+    Router::new()
+        .route("/news/deleteNews", post(delete_news))
+        .route("/news/withdrawDeletionNews", post(withdraw_deletion_news))
+        .route_layer(middleware::from_fn_with_state(state, admin_access_auth))
 }
 
 pub fn admin_router(state: AppState) -> Router<AppState> {
