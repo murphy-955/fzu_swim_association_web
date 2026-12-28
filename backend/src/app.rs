@@ -51,7 +51,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         sensitive_filter: Arc::new(sensitive_filter),
         jwt_secret,
     };
-    let app = api_router().with_state(state);
+    let app = api_router(state);
     axum::serve(listener, app).await.context("启动服务器失败")?;
     Ok(())
 }

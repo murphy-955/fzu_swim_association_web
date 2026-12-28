@@ -2,7 +2,6 @@ use crate::api::business_code::BusinessCode;
 use crate::api::news::{NewsContentType, NewsDetail};
 use crate::api::response::ApiResponse;
 use crate::app::AppState;
-use crate::token::token::{TokenType, check, decode};
 use crate::error::ApiError;
 use axum::Json;
 use axum::extract::State;
@@ -20,7 +19,7 @@ static NEWS_IMG_RE: LazyLock<Regex> = LazyLock::new(|| {
 /// 详情见[6.2 管理员发布新闻](https://github.com/murphy-955/fzu_swim_association_web/blob/main/docs/03-%E6%8E%A5%E5%8F%A3/%E6%8E%A5%E5%8F%A3%E6%96%87%E6%A1%A3.md#62-%E7%AE%A1%E7%90%86%E5%91%98%E5%8F%91%E5%B8%83%E6%96%B0%E9%97%BB)
 ///
 /// # 鉴权与正文校验
-/// - `token`：校验 JWT 签名与有效期，且 `token_type` 必须为 `AdminAccess`，并与 Redis 中保存的 access jti 一致
+/// - `token`：由受保护路由组的 `admin_access_auth` 中间件统一校验（JWT、`AdminAccess` 类型、Redis jti），handler 内不再重复处理
 /// - `title`：去除首尾空白后非空且不超过 255 个字符（对应 `news.title VARCHAR(255)`），做敏感词与尖括号检查
 /// - 常规模式：`content` 非空，`text` / `image` / `video` 块按顺序混排，视频块最多 1 个，文本与标题一样做敏感词和 XSS 字符检查
 /// - 公众号模式：`content` 长度必须为 1 且为合法 `wechat_official_account` 块（22 位字母或数字 token），不与其他块混排
@@ -67,15 +66,6 @@ pub async fn publish_news(
 }
 
 async fn check_news(request: &PublishNewsRequest, state: &AppState) -> Result<(), ApiError<()>> {
-    let Some(token) = decode(&request.token, &state.jwt_secret) else {
-        return Err(ApiError::new(BusinessCode::TokenError, vec![]));
-    };
-    if token.token_type != TokenType::AdminAccess
-        || !check(&token, &state.redis_client, TokenType::AdminAccess).await
-    {
-        return Err(ApiError::new(BusinessCode::TokenError, vec![]));
-    }
-
     let title = request.title.trim();
     if title.is_empty() || title.chars().count() > 255 {
         return Err(unprocessable("标题不能为空且长度不能超过 255 个字符"));
@@ -176,7 +166,7 @@ fn sensitive(message: impl Into<String>) -> ApiError<()> {
 
 #[derive(Deserialize)]
 pub struct PublishNewsRequest {
-    token: String,
+    // 请求 JSON 中的 token 字段由鉴权中间件读取，反序列化时忽略即可
     title: String,
     content: Vec<NewsDetail>,
 }

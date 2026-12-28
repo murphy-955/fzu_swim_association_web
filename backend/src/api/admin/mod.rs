@@ -1,3 +1,4 @@
+mod auth;
 mod login;
 mod login_type;
 mod router;

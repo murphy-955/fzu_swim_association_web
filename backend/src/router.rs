@@ -5,14 +5,15 @@ use crate::api::healthz::api_v1_healthz_router;
 use crate::api::news::api_v1_news_router;
 use crate::app::AppState;
 
-pub fn api_router() -> Router<AppState> {
+pub fn api_router(state: AppState) -> Router {
     Router::new()
-        .nest("/api/v1", api_v1_router())
+        .nest("/api/v1", api_v1_router(state.clone()))
+        .with_state(state)
 }
 
-fn api_v1_router() -> Router<AppState> {
+fn api_v1_router(state: AppState) -> Router<AppState> {
     Router::new()
         .merge(api_v1_healthz_router())
         .merge(api_v1_news_router())
-        .merge(api_v1_admin_router())
+        .merge(api_v1_admin_router(state))
 }

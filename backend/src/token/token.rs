@@ -14,7 +14,7 @@ pub enum TokenType {
 }
 
 /// JWT 载荷（Payload），注意内容是 Base64URL 编码而非加密，禁止存放密码等敏感信息
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Claims {
     /// 签发对象（subject）：管理员 ID 的字符串形式，用于识别当前登录的管理员
     pub sub: String,
