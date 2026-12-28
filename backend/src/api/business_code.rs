@@ -9,6 +9,9 @@ pub enum BusinessCode {
     RefreshTokenInvalid = 461,
     InternalServerError = 500,
     NotFound = 404,
+    BadRequest = 400,
+    UnprocessableEntity = 422,
+    IncludeSensitiveContent = 451,
 }
 
 impl BusinessCode {
@@ -24,6 +27,9 @@ impl BusinessCode {
             BusinessCode::RefreshTokenInvalid => "RefreshToken无效或已过期",
             BusinessCode::InternalServerError => "服务器错误",
             BusinessCode::NotFound => "鲸鲸,资源被里德鱼给吃了～",
+            BusinessCode::BadRequest => "请求参数错误",
+            BusinessCode::UnprocessableEntity => "请求参数语义错误",
+            BusinessCode::IncludeSensitiveContent => "请求参数包含敏感内容",
         }
     }
 }

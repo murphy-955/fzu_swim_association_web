@@ -119,3 +119,262 @@ POST {{base_url}}/admin/logout
 ### 6. refreshToken 非法/签名错误：预期 HTTP 461
 POST {{base_url}}/admin/logout
 Cookie: refreshToken=invalid.token.value
+
+
+
+### -------------------------------------------------发布新闻---------------------------------------------------------
+### 前置：先执行上面的「正常登录」，响应脚本会把新 accessToken 写入全局变量 access_token。
+### 注意：发布会真实写入数据库 news 表，测试完成后请自行清理产生的测试新闻记录。
+
+### 1. 正常发布图文新闻（text + image + text，标题首尾空格会被 trim）：预期 HTTP 200，statusCode 200，data 为单元素数组（如 [3]）
+### 响应脚本会把新新闻 id 写入全局变量 news_id，供下面查询详情使用
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "  接口测试：图文新闻  ",
+  "content": [
+    {
+      "type": "text",
+      "data": "碧波斩浪，鹭岛传捷。第一段正文。"
+    },
+    {
+      "type": "image",
+      "url": "/api/v1/news/getNewsImage?uuid=56eb61f0f28042528a84d2923f667a2d&type=webp",
+      "preview": "图片说明文字"
+    },
+    {
+      "type": "text",
+      "data": "第二张图之后的第二段正文。"
+    }
+  ]
+}
+
+> {%
+    client.global.set("news_id", response.body.data[0]);
+%}
+
+###
+### 2. 回读上一步发布的新闻详情：预期 HTTP 200，title 已去掉首尾空格，content 为 3 个块且顺序与提交一致（数据库 type 列为 "news"）
+GET {{base_url}}/news/getDetialNews?id={{news_id}}
+
+###
+### 3. 正常发布微信公众号文章（22 位 token，单独成篇）：预期 HTTP 200，data 为单元素新 id 数组
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "接口测试：微信公众号文章",
+  "content": [
+    {
+      "type": "wechat_official_account",
+      "data": "be2373834apRF8T3ZcRSNQ"
+    }
+  ]
+}
+
+###
+### 4. 正常发布含 1 个视频块的新闻（preview 为可选封面图 URL）：预期 HTTP 200
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "接口测试：含视频新闻",
+  "content": [
+    {
+      "type": "text",
+      "data": "视频新闻正文"
+    },
+    {
+      "type": "video",
+      "url": "https://example.com/video/example.mp4",
+      "preview": "/api/v1/news/getNewsImage?uuid=56eb61f0f28042528a84d2923f667a2d&type=webp"
+    }
+  ]
+}
+
+###
+### 5. 标题为空白字符：预期 HTTP 422，statusCode 422，message 提示标题长度或空值问题
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "   ",
+  "content": [
+    {
+      "type": "text",
+      "data": "正文"
+    }
+  ]
+}
+
+###
+### 6. 标题超过 255 个字符（下面为 256 个 a）：预期 HTTP 422，statusCode 422
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "content": [
+    {
+      "type": "text",
+      "data": "正文"
+    }
+  ]
+}
+
+###
+### 7. content 为空数组：预期 HTTP 400，statusCode 400（BadRequest）
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "空正文测试",
+  "content": []
+}
+
+###
+### 8. 第二个 text 块含尖括号（验证不会在第一个 text 块就提前放行）：预期 HTTP 451，statusCode 451，message 提示非法符号
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "XSS 校验测试",
+  "content": [
+    {
+      "type": "text",
+      "data": "第一段正常文本"
+    },
+    {
+      "type": "text",
+      "data": "<script>alert(1)</script>"
+    }
+  ]
+}
+
+###
+### 9. 图片块 url 不符合 getNewsImage 格式：预期 HTTP 422，message 为「图片块 url 格式不正确」
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "图片 URL 非法",
+  "content": [
+    {
+      "type": "image",
+      "url": "https://example.com/a.jpg"
+    }
+  ]
+}
+
+###
+### 10. 图片块缺少 url：预期 HTTP 422，message 为「图片块缺少 url」
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "图片缺少 url",
+  "content": [
+    {
+      "type": "image",
+      "preview": "只有说明没有地址"
+    }
+  ]
+}
+
+###
+### 11. 视频块超过 1 个：预期 HTTP 422，message 为「一篇新闻最多包含 1 个视频块」
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "视频超限",
+  "content": [
+    {
+      "type": "video",
+      "url": "https://example.com/1.mp4"
+    },
+    {
+      "type": "video",
+      "url": "https://example.com/2.mp4"
+    }
+  ]
+}
+
+###
+### 12. 公众号块与其他块混排：预期 HTTP 422，提示必须单独成篇
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "公众号混排",
+  "content": [
+    {
+      "type": "wechat_official_account",
+      "data": "be2373834apRF8T3ZcRSNQ"
+    },
+    {
+      "type": "text",
+      "data": "不允许混排的正文"
+    }
+  ]
+}
+
+###
+### 13. 公众号 token 不是 22 位：预期 HTTP 422，提示必须单独成篇且 token 格式合法
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{access_token}}",
+  "title": "公众号 token 非法",
+  "content": [
+    {
+      "type": "wechat_official_account",
+      "data": "short-token"
+    }
+  ]
+}
+
+###
+### 14. accessToken 伪造或过期：预期 HTTP 425，statusCode 425（TokenError）
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "invalid.access.token",
+  "title": "Token 非法",
+  "content": [
+    {
+      "type": "text",
+      "data": "正文"
+    }
+  ]
+}
+
+###
+### 15. 把 refreshToken 当作 accessToken 提交（可先执行「正常刷新」并替换下面变量）：预期 HTTP 425（TokenError）
+POST {{base_url}}/admin/publishNews
+Content-Type: application/json
+
+{
+  "token": "{{refresh_token}}",
+  "title": "令牌类型混用",
+  "content": [
+    {
+      "type": "text",
+      "data": "正文"
+    }
+  ]
+}

@@ -1,7 +1,5 @@
 use crate::error::ApiError;
-use crate::infra::redis::{
-    ACCESS_TOKEN_TTL_SECS, REFRESH_TOKEN_TTL_SECS, RedisClient, admin_refresh_token_key,
-};
+use crate::infra::redis::{admin_access_token_key, admin_refresh_token_key, RedisClient, ACCESS_TOKEN_TTL_SECS, REFRESH_TOKEN_TTL_SECS};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, encode};
 use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
@@ -176,8 +174,20 @@ pub async fn check(token: &Claims, redis: &RedisClient, token_type: TokenType) -
     }
 }
 
-async fn check_admin_access_token(_token: &Claims, _redis: &RedisClient) -> bool {
-    todo!()
+async fn check_admin_access_token(token: &Claims, redis: &RedisClient) -> bool {
+    let Ok(admin_id) = token.sub.parse::<i64>() else {
+        return false;
+    };
+    let Ok(mut conn) = redis.get_multiplexed_async_connection().await else {
+        return false;
+    };
+    let Ok(redis_token) = conn
+        .get::<_, Option<String>>(admin_access_token_key(admin_id))
+        .await
+    else {
+        return false;
+    };
+    redis_token.as_deref() == Some(token.jti.as_str())
 }
 
 async fn check_admin_refresh_token(token: &Claims, redis: &RedisClient) -> bool {

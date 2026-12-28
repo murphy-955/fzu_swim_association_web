@@ -7,3 +7,5 @@ mod news_detail;
 mod news_content_type;
 
 pub use router::api_v1_news_router;
+pub(crate) use news_detail::NewsDetail;
+pub(crate) use news_content_type::NewsContentType;
