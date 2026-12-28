@@ -1,11 +1,12 @@
 use axum::middleware;
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::Router;
 
 use crate::api::admin::auth::admin_access_auth;
 use crate::app::AppState;
 
-use super::{admin_event, admin_game, admin_result, admin_road, admin_team, admin_volunteer};
+use super::{admin_event, admin_game, admin_result, admin_road, admin_team, admin_volunteer, volunteer};
+use crate::api::fun::auth::fun_volunteer_auth;
 
 pub fn fun_routers(state: AppState) -> Router<AppState> {
     let admin_routes = Router::new()
@@ -35,6 +36,19 @@ pub fn fun_routers(state: AppState) -> Router<AppState> {
     let mut router = Router::new();
     for prefix in ["/api/v1/admin/fun", "/admin/fun"] {
         router = router.nest(prefix, admin_routes.clone());
+    }
+    let volunteer_public = Router::new()
+        .route("/login", post(volunteer::login))
+        .route("/queryCompetition", get(volunteer::query_competition));
+    let volunteer_protected = Router::new()
+        .route("/getEventList", post(volunteer::get_event_list))
+        .route("/uploadResult", post(volunteer::upload_result))
+        .route("/reviewResults", post(volunteer::review_results))
+        .route("/confirmResults", post(volunteer::confirm_results))
+        .route_layer(middleware::from_fn_with_state(state.clone(), fun_volunteer_auth));
+    let volunteer_routes = volunteer_public.merge(volunteer_protected);
+    for prefix in ["/api/v1/funVolunteer", "/api/v1/fun/volunteer", "/api/funVolunteer"] {
+        router = router.nest(prefix, volunteer_routes.clone());
     }
     router
 }

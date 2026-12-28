@@ -11,5 +11,6 @@ pub mod ranking;
 pub mod response;
 pub mod router;
 pub mod vo;
+pub mod volunteer;
 
 pub use router::fun_routers;
