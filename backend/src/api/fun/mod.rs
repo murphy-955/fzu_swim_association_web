@@ -1,5 +1,7 @@
 pub mod admin_event;
 pub mod admin_game;
+pub mod admin_road;
+pub mod admin_team;
 pub mod auth;
 pub mod common;
 pub mod dto;
