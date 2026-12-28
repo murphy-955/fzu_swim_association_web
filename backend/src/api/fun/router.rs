@@ -5,7 +5,7 @@ use axum::Router;
 use crate::api::admin::auth::admin_access_auth;
 use crate::app::AppState;
 
-use super::{admin_event, admin_game, admin_road, admin_team, admin_volunteer};
+use super::{admin_event, admin_game, admin_result, admin_road, admin_team, admin_volunteer};
 
 pub fn fun_routers(state: AppState) -> Router<AppState> {
     let admin_routes = Router::new()
@@ -28,6 +28,8 @@ pub fn fun_routers(state: AppState) -> Router<AppState> {
         .route("/updateVolunteer", post(admin_volunteer::update_volunteer))
         .route("/deleteVolunteer", post(admin_volunteer::delete_volunteer))
         .route("/importVolunteers", post(admin_volunteer::import_volunteers))
+        .route("/getResults", post(admin_result::get_results))
+        .route("/updateResult", post(admin_result::update_result))
         .route_layer(middleware::from_fn_with_state(state.clone(), admin_access_auth));
 
     let mut router = Router::new();
