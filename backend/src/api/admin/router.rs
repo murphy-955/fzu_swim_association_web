@@ -1,11 +1,12 @@
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::middleware;
 use axum::routing::post;
 
 use crate::api::admin::auth::admin_access_auth;
 use crate::api::admin::login::login;
 use crate::api::admin::logout::logout;
-use crate::api::admin::news::{delete_news, publish_news, withdraw_deletion_news};
+use crate::api::admin::news::{delete_news, publish_news, upload_image, withdraw_deletion_news};
 use crate::api::admin::refresh::refresh;
 use crate::app::AppState;
 
@@ -19,6 +20,10 @@ pub fn api_v1_news_admin_router(state: AppState) -> Router<AppState> {
         .route("/news/deleteNews", post(delete_news))
         .route("/news/withdrawDeletionNews", post(withdraw_deletion_news))
         .route_layer(middleware::from_fn_with_state(state, admin_access_auth))
+        .route(
+            "/news/uploadImage",
+            post(upload_image).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
 }
 
 pub fn admin_router(state: AppState) -> Router<AppState> {

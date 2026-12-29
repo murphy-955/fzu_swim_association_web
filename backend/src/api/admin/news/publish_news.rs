@@ -8,10 +8,11 @@ use axum::extract::State;
 use regex::Regex;
 use serde::Deserialize;
 use std::sync::LazyLock;
+use crate::api::fun::common::unprocessable;
 
 static NEWS_IMG_RE: LazyLock<Regex> = LazyLock::new(|| {
-    // uuid 是 32 位十六进制，type=webp 固定
-    Regex::new(r"^/api/v1/news/getNewsImage\?uuid=[0-9a-f]{32}&type=webp$").unwrap()
+    // uuid 是 32 位十六进制，type 为 webp / jpg / png
+    Regex::new(r"^/api/v1/news/getNewsImage\?uuid=[0-9a-f]{32}&type=(?:webp|jpg|png)$").unwrap()
 });
 
 /// # 管理员发布新闻 `/api/v1/admin/publishNews`
@@ -150,12 +151,6 @@ async fn check_news(request: &PublishNewsRequest, state: &AppState) -> Result<()
     }
 
     Ok(())
-}
-
-fn unprocessable(message: impl Into<String>) -> ApiError<()> {
-    let mut err = ApiError::new(BusinessCode::UnprocessableEntity, vec![]);
-    err.message = message.into();
-    err
 }
 
 fn sensitive(message: impl Into<String>) -> ApiError<()> {

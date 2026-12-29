@@ -1,10 +1,13 @@
 mod delete_news;
 mod publish_news;
+mod upload_image;
 mod withdraw_deletion_news;
 
 pub(super) use delete_news::delete_news;
 pub(super) use publish_news::publish_news;
+pub(super) use upload_image::upload_image;
 pub(super) use withdraw_deletion_news::withdraw_deletion_news;
+
 
 use crate::api::business_code::BusinessCode;
 use crate::error::ApiError;
