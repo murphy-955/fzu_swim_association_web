@@ -3,26 +3,25 @@ use axum::extract::State;
 use sqlx::FromRow;
 
 use crate::app::AppState;
+use crate::enm::FzuCollegeEnm;
 use crate::error::ApiError;
 
 use super::common::{
     ensure_game_exists, is_unique_violation, normalize_team_name, not_found, unprocessable,
 };
-use super::dto::{
-    CreateTeamReq, DeleteTeamReq, MemberInput, TeamListReq, UpdateTeamReq,
-};
+use super::dto::{CreateTeamReq, DeleteTeamReq, MemberInput, TeamListReq, UpdateTeamReq};
 use super::response::FunApiResponse;
 use super::vo::{FunMemberVO, FunTeamVO, TeamIdVO};
 
 #[derive(FromRow)]
 struct TeamRow {
     team_id: i64,
-    college: String,
+    college: FzuCollegeEnm,
     team_name: Option<String>,
     road: Option<i32>,
 }
 
-fn validate_members(college: &str, members: &[MemberInput]) -> Result<(), ApiError<()>> {
+fn validate_members(college: FzuCollegeEnm, members: &[MemberInput]) -> Result<(), ApiError<()>> {
     if members.is_empty() {
         return Err(unprocessable("队员列表不能为空"));
     }
@@ -30,7 +29,7 @@ fn validate_members(college: &str, members: &[MemberInput]) -> Result<(), ApiErr
         if m.name.trim().is_empty() || m.student_number.trim().is_empty() {
             return Err(unprocessable("队员姓名和学号不能为空"));
         }
-        if m.college.trim() != college.trim() {
+        if m.college != college {
             return Err(unprocessable(format!(
                 "队员 {} 的学院与报名学院不一致",
                 m.name
@@ -52,7 +51,7 @@ async fn insert_members(
         .bind(team_id)
         .bind(m.name.trim())
         .bind(m.student_number.trim())
-        .bind(m.college.trim())
+        .bind(m.college)
         .execute(&mut **tx)
         .await?;
     }
@@ -64,10 +63,7 @@ pub async fn create_team(
     Json(req): Json<CreateTeamReq>,
 ) -> Result<Json<FunApiResponse<TeamIdVO>>, ApiError<()>> {
     ensure_game_exists(&state.mysql_pool, &req.competition_id).await?;
-    let college = req.college.trim();
-    if college.is_empty() {
-        return Err(unprocessable("报名学院不能为空"));
-    }
+    let college = req.college;
     validate_members(college, &req.members)?;
 
     let event_comp = sqlx::query_scalar::<_, String>(
@@ -114,7 +110,7 @@ pub async fn update_team(
 ) -> Result<Json<FunApiResponse<()>>, ApiError<()>> {
     let mut tx = state.mysql_pool.begin().await?;
 
-    let existing = sqlx::query_as::<_, (String, Option<String>)>(
+    let existing = sqlx::query_as::<_, (FzuCollegeEnm, Option<String>)>(
         "SELECT college, team_name FROM fun_game_teams WHERE id = ?",
     )
     .bind(req.team_id)
@@ -124,14 +120,7 @@ pub async fn update_team(
         return Err(not_found("参赛队伍不存在"));
     };
 
-    let new_college = req
-        .college
-        .as_deref()
-        .map(str::trim)
-        .unwrap_or(&old_college);
-    if new_college.is_empty() {
-        return Err(unprocessable("报名学院不能为空"));
-    }
+    let new_college = req.college.unwrap_or(old_college);
     let new_team_name = if req.team_name.is_some() {
         normalize_team_name(req.team_name)
     } else {

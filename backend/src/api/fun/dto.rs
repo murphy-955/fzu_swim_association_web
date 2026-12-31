@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+use crate::enm::FzuCollegeEnm;
+
 use super::common::{deserialize_opt_roads, deserialize_roads};
 
 #[derive(Debug, Deserialize)]
@@ -75,7 +77,7 @@ pub struct EventListReq {
 pub struct MemberInput {
     pub name: String,
     pub student_number: String,
-    pub college: String,
+    pub college: FzuCollegeEnm,
 }
 
 #[derive(Debug, Deserialize)]
@@ -83,7 +85,7 @@ pub struct MemberInput {
 pub struct CreateTeamReq {
     pub competition_id: String,
     pub event_id: i64,
-    pub college: String,
+    pub college: FzuCollegeEnm,
     pub team_name: Option<String>,
     pub members: Vec<MemberInput>,
 }
@@ -92,7 +94,7 @@ pub struct CreateTeamReq {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateTeamReq {
     pub team_id: i64,
-    pub college: Option<String>,
+    pub college: Option<FzuCollegeEnm>,
     pub team_name: Option<String>,
     pub members: Option<Vec<MemberInput>>,
 }

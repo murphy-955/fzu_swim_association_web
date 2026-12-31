@@ -4,6 +4,7 @@ use sqlx::FromRow;
 
 use crate::api::business_code::BusinessCode;
 use crate::app::AppState;
+use crate::enm::FzuCollegeEnm;
 use crate::error::ApiError;
 use crate::token::token::Claims;
 
@@ -238,7 +239,7 @@ pub async fn upload_result(
 struct ReviewRow {
     id: i64,
     road: i32,
-    college: String,
+    college: FzuCollegeEnm,
     team_name: Option<String>,
     raw_score: Option<f64>,
     is_valid: bool,

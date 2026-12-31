@@ -2,6 +2,7 @@ mod infra;
 mod app;
 mod router;
 mod api;
+mod enm;
 mod error;
 mod risk;
 mod token;

@@ -1,6 +1,8 @@
 use serde::Serialize;
 use sqlx::FromRow;
 
+use crate::enm::FzuCollegeEnm;
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CompetitionIdVO {
@@ -64,14 +66,14 @@ pub struct FunEventVO {
 pub struct FunMemberVO {
     pub name: String,
     pub student_number: String,
-    pub college: String,
+    pub college: FzuCollegeEnm,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FunTeamVO {
     pub team_id: i64,
-    pub college: String,
+    pub college: FzuCollegeEnm,
     pub team_name: Option<String>,
     pub road: Option<i32>,
     pub members: Vec<FunMemberVO>,
@@ -102,7 +104,7 @@ pub struct FunVolunteerVO {
 pub struct FunResultVO {
     pub result_id: i64,
     pub road: i32,
-    pub college: String,
+    pub college: FzuCollegeEnm,
     pub team_name: Option<String>,
     pub raw_score: Option<f64>,
     pub is_valid: bool,
@@ -144,7 +146,7 @@ pub struct FunVolunteerEventVO {
 #[serde(rename_all = "camelCase")]
 pub struct FunReviewResultVO {
     pub road: i32,
-    pub college: String,
+    pub college: FzuCollegeEnm,
     pub team_name: Option<String>,
     pub raw_score: Option<f64>,
     pub is_valid: bool,
@@ -169,7 +171,7 @@ pub struct FunGameDetailVO {
 #[serde(rename_all = "camelCase")]
 pub struct PublicEventResultRow {
     pub road: i32,
-    pub college: String,
+    pub college: FzuCollegeEnm,
     pub team_name: Option<String>,
     pub raw_score: Option<f64>,
     pub is_valid: bool,
@@ -182,7 +184,7 @@ pub struct PublicEventResultRow {
 #[serde(rename_all = "camelCase")]
 pub struct PublicEventResultItem {
     pub road: i32,
-    pub college: String,
+    pub college: FzuCollegeEnm,
     pub team_name: Option<String>,
     pub raw_score: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -204,7 +206,7 @@ pub struct PublicEventResultsVO {
 #[derive(Debug, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct FunTotalPointsVO {
-    pub college: String,
+    pub college: FzuCollegeEnm,
     pub team_name: Option<String>,
     pub total_points: i64,
 }
