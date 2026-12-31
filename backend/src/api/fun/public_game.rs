@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use axum::Json;
 use axum::extract::{Query, State};
 
@@ -11,6 +9,7 @@ use super::common::{ensure_game_exists, not_found};
 use super::dto::{
     EventResultsParams, GameDetailParams, PublicGameListParams, TotalPointsParams,
 };
+use crate::api::common::FoulDescriptionMap;
 use super::response::FunApiResponse;
 use super::vo::{
     FunGameDetailVO, FunGameListVO, FunTotalPointsVO, PageVO, PublicEventResultItem,
@@ -201,9 +200,19 @@ pub async fn get_total_points(
     Ok(Json(FunApiResponse::success(list)))
 }
 
-pub async fn foul_reason() -> Json<FunApiResponse<BTreeMap<&'static str, &'static str>>> {
-    let mut map = BTreeMap::new();
-    map.insert("ABSTAIN", "弃权");
-    map.insert("OTHER_FOUL", "犯规");
-    Json(FunApiResponse::success(map))
+pub async fn foul_reason() -> Json<FunApiResponse<FoulDescriptionMap>> {
+    Json(FunApiResponse::success(FoulDescriptionMap))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn foul_reason_returns_full_enum_map() {
+        let foul_resp = foul_reason().await;
+        let value = serde_json::to_value(&foul_resp.0).unwrap();
+        assert_eq!(value["data"].as_object().unwrap().len(), 94);
+        assert_eq!(value["data"]["FALSE_START"], "出发抢跳");
+    }
 }
