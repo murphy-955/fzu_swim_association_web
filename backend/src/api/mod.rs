@@ -4,3 +4,4 @@ pub mod response;
 pub mod news;
 pub mod admin;
 pub mod fun;
+pub mod common;
